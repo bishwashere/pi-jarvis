@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "timezone": "America/New_York",
+  "collector": {
+    "name": "Collect personal reminders morning and evening",
+    "hours": [8, 18],
+    "rrule": "FREQ=DAILY;BYHOUR=8,18;BYMINUTE=0;BYSECOND=0",
+    "chat_title": "Daily Reminders and Schedules"
+  },
+  "pi_schedule": [
+    {"minute": "0", "hours": "8,10-14,16,18,20", "days": "1-5"},
+    {"minute": "30", "hours": "10-13", "days": "1-5"},
+    {"minute": "0", "hours": "8,10-14,16,18,20", "days": "0,6"},
+    {"minute": "30", "hours": "10-13", "days": "0,6"}
+  ],
+  "scheduled_device": "echo-3",
+  "scheduled_room": "Office, every day including weekends",
+  "allowed_devices": ["echo-1", "echo-3"],
+  "direct_announcements": true,
+  "speech_window": "08:00 inclusive to 21:00 exclusive",
+  "intro_pause_seconds": 3,
+  "reply_initial_silence_seconds": 7,
+  "unsure_wait_hours": 6,
+  "source_freshness_hours": 36,
+  "presence_freshness_seconds": 180,
+  "unsure_max_age_days": 14,
+  "notes": "Direct announcements are the user's current testing profile; the runtime defaults disabled until configured. Eligibility timing fields document code constants, not configurable overrides. No automatic end date."
+}

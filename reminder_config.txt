@@ -1,0 +1,6 @@
+
+# Personal reminder inbox; owner presence must be refreshed by Home Assistant.
+REMINDERS_ENABLED = _env_bool('JARVIS_REMINDERS_ENABLED', False)
+REMINDER_DIR = _env_path('JARVIS_REMINDER_DIR', RUNTIME_DIR / 'cache' / 'reminders')
+REMINDER_TIMEZONE = os.environ.get('JARVIS_REMINDER_TIMEZONE', 'America/New_York')
+REMINDER_DEVICES = tuple(x.strip() for x in os.environ.get('JARVIS_REMINDER_DEVICES', 'echo-1,echo-3').split(',') if x.strip())

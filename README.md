@@ -1129,3 +1129,19 @@ and replace that topic's cached text. They do not reset the arrival cooldown or
 refresh the other topic. A failed refresh reports that it could not update;
 it never presents an old cached answer as a fresh update. An older in-flight
 preparation cannot overwrite a newer explicit refresh.
+
+### Personal Reminder System (Codex + Muse)
+
+The reproducible feature package is documented in
+[Personal reminders](docs/personal-reminders/README.md). Start with
+[SETUP.md](docs/personal-reminders/SETUP.md) for a new machine: it includes exact
+prompt templates, schedules, app setup, Home Assistant configuration, Pi commands,
+and verification. [OPERATIONS.md](docs/personal-reminders/OPERATIONS.md) covers
+collection, testing, failure handling and migration without resetting delivery history.
+
+The default profile collects at 08:00 and 18:00 Eastern, checks reminders at 08:00,
+half-hourly from 10:00 through 14:00, then 16:00, 18:00 and 20:00, and targets Office
+every day. It uses on-demand Home Assistant presence and direct announcements with
+a chime, introduction, pause and reply window. Credit card topics are excluded.
+See [defaults.json](collection/defaults.json) and
+[excluded-topics.json](collection/excluded-topics.json) for the versioned profile.

@@ -117,8 +117,11 @@ def start_command_server(command_handler):
                 return
 
             try:
+                from personal_reminders import handle_command
+                result = handle_command(payload, command_handler)
                 from quick_responses import handle_cache_command
-                result = handle_cache_command(payload)
+                if result is None:
+                    result = handle_cache_command(payload)
                 if result is None:
                     result = command_handler(payload)
                 status = 200 if result.get("ok", True) else 400

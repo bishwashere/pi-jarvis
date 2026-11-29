@@ -1,0 +1,33 @@
+# Add this command under the EXISTING rest_command: key in configuration.yaml.
+# PI_COMMAND_URL must be replaced with the existing jarvis_welcome_home URL.
+rest_command:
+  jarvis_reminder_presence:
+    url: PI_COMMAND_URL
+    method: POST
+    headers:
+      Content-Type: application/json
+      X-Jarvis-Token: !secret jarvis_command_server_token
+    payload: >-
+      {{ {"command": "reminder_presence", "request_id": request_id | default(""), "observed_at": now().isoformat(),
+          "owners": {"bishwas": is_state('device_tracker.iphone', 'home'),
+                     "tika": is_state('device_tracker.tikas_iphone_15_pro', 'home')}} | to_json }}
+
+# Add as a separate automation; preserve all existing arrival automations.
+automation:
+  - id: jarvis_personal_reminder_presence
+    alias: Jarvis - Personal reminder presence
+    description: Refresh phone presence on the Pi; this does not itself speak.
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret jarvis_reminder_presence_webhook
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - action: rest_command.jarvis_reminder_presence
+        data:
+          request_id: "{{ trigger.json.request_id }}"
+    mode: single
+
+# Webhook ID: SHA256(existing Jarvis command token + ":reminder-presence").
+# Exclude automation.jarvis_personal_reminder_presence from catch-all phone alerts.
+# Pi setting: JARVIS_REMINDER_HA_URL points to the existing local HA base URL.

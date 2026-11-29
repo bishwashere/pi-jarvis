@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "collector_repo": "/ABSOLUTE/PATH/TO/pi-jarvis",
+  "pi_repo": "/home/jarvis/jarvis",
+  "ha_url": "http://HOME_ASSISTANT_HOST:8123",
+  "pi_command_url": "http://PI_HOST:8765/command",
+  "phone_entities": {
+    "bishwas": "device_tracker.iphone",
+    "tika": "device_tracker.tikas_iphone_15_pro"
+  },
+  "scheduled_device": "echo-3",
+  "allowed_devices": ["echo-1", "echo-3"],
+  "codex_chat_id": "REPLACE_WITH_CODEX_CHAT_ID",
+  "codex_host_id": "local",
+  "muse_chat_id": "REPLACE_WITH_MUSE_SIDE_CHAT_ID",
+  "collector_thread_id": "REPLACE_WITH_COLLECTOR_CHAT_ID"
+}

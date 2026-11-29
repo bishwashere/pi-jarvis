@@ -179,6 +179,9 @@ class Announcements:
             item = text if followup else {'text': text, 'followup': False}
             if any(options.values()):
                 item = {'text': text, 'followup': followup, **options}
+            if 'reminder_token' in payload:
+                item = {'text': text, 'followup': True, 'one_reply': True,
+                        'reminder_token': payload['reminder_token']}
             self.pending.put_nowait(item)
         except queue.Full:
             return {'ok': False, 'error': 'announcement queue is full'}
@@ -244,6 +247,8 @@ def serve(wire, transcribe, ask, synthesize, directory, *, max_turns=None, annou
     followup = False
     one_reply = False
     arrival_prompt = ''
+    reminder_token = None
+    reminder_reply_token = None
     local_context = None
     turns = 0
     waiting_logged = False
@@ -288,6 +293,30 @@ def serve(wire, transcribe, ask, synthesize, directory, *, max_turns=None, annou
                     announcement = announcements.pending.get_nowait()
                 except queue.Empty:
                     continue
+                reminder_token = announcement.get('reminder_token') if isinstance(announcement, dict) else None
+                if reminder_token:
+                    from personal_reminders import service
+                    from device_context import device_id
+                    from config import REMINDER_DIRECT
+                    if REMINDER_DIRECT:
+                        from reminder_audio import deliver
+                        followup = False
+                        reminder_reply_token = None
+                        try:
+                            if deliver(service(), reminder_token, device_id(), directory, synthesize, play, wire):
+                                reminder_reply_token = reminder_token
+                                followup = True
+                                one_reply = True
+                        finally:
+                            announcements.pending.task_done()
+                            reminder_token = None
+                        continue
+                    prompt = service().offer(reminder_token, device_id())
+                    if prompt is None:
+                        announcements.pending.task_done()
+                        reminder_token = None
+                        continue
+                    announcement['text'] = prompt
                 text = announcement if isinstance(announcement, str) else announcement['text']
                 listen_after = isinstance(announcement, str) or announcement['followup']
                 one_reply = not isinstance(announcement, str) and announcement.get('one_reply', False)
@@ -299,6 +328,10 @@ def serve(wire, transcribe, ask, synthesize, directory, *, max_turns=None, annou
                     if not isinstance(announcement, str) and announcement.get('chime', False):
                         from announcement_audio import prepend_chime
                         path = prepend_chime(path)
+                    if reminder_token and not service().valid_playback(reminder_token, device_id(), 'offered'):
+                        reminder_token = None
+                        followup = False
+                        continue
                     play(wire, path, followup=listen_after)
                     voice_event('command_server_instruction_finished', text=text)
                     followup = listen_after
@@ -322,6 +355,8 @@ def serve(wire, transcribe, ask, synthesize, directory, *, max_turns=None, annou
             followup = False
             continue
         if not followup:
+            reminder_reply_token = None
+            reminder_token = None
             one_reply = False
             local_context = None
             # This satellite hardcodes wake_word_name='alexa', even with MWW.
@@ -370,6 +405,35 @@ def serve(wire, transcribe, ask, synthesize, directory, *, max_turns=None, annou
                 wire.send('error', {'code': 'stt-no-text-recognized'})
                 voice_event('hassmic_standby', reason='empty_transcript')
                 followup = False
+                continue
+            if reminder_reply_token:
+                from personal_reminders import service
+                from device_context import device_id
+                from reminder_replies import respond
+                handled = respond(service(), reminder_reply_token, device_id(), text,
+                                  directory, synthesize, play, wire)
+                reminder_reply_token = None
+                if handled:
+                    followup = False
+                    turns += 1
+                    continue
+            if reminder_token:
+                from personal_reminders import service
+                from device_context import device_id
+                store = service()
+                reply = store.offer(reminder_token, device_id(), answer=text)
+                if reply is not None:
+                    path = synthesize(reply, str(Path(directory) / 'reminder.wav'))
+                    if store.valid_playback(reminder_token, device_id(), 'speaking'):
+                        play(wire, path, followup=False)
+                        store.delivered(reminder_token)
+                    else:
+                        wire.send('error', {'code': 'stt-no-text-recognized'})
+                else:
+                    wire.send('error', {'code': 'stt-no-text-recognized'})
+                reminder_token = None
+                followup = False
+                turns += 1
                 continue
             from voice_setup import is_setup_command, run_setup
             if is_setup_command(text):

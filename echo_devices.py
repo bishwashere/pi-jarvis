@@ -187,5 +187,6 @@ class AnnouncementRouter:
             if any(self.queues[i].pending.full() for i in targets):
                 return {'ok':False,'error':'An Echo announcement queue is full; nothing queued'}
             for identifier in targets:
-                self.queues[identifier].handle({'text':text, 'followup':followup, **options})
+                self.queues[identifier].handle({'text':text, 'followup':followup, **options,
+                    **({'reminder_token': payload['reminder_token']} if 'reminder_token' in payload else {})})
         return {'ok':True,'queued':True,'device_ids':targets,'text':text}

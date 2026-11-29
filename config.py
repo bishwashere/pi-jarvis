@@ -429,3 +429,12 @@ if BRIEFING_NEWS_TTL <= 0 or BRIEFING_WEATHER_TTL <= 0:
 BRIEFING_PREPARE_COOLDOWN = int(os.environ.get('JARVIS_BRIEFING_PREPARE_COOLDOWN', '10800'))
 if BRIEFING_PREPARE_COOLDOWN <= 0:
     raise ValueError('Briefing preparation cooldown must be positive')
+
+# Personal reminder inbox; owner presence must be refreshed by Home Assistant.
+REMINDERS_ENABLED = _env_bool('JARVIS_REMINDERS_ENABLED', False)
+REMINDER_DIR = _env_path('JARVIS_REMINDER_DIR', RUNTIME_DIR / 'cache' / 'reminders')
+REMINDER_TIMEZONE = os.environ.get('JARVIS_REMINDER_TIMEZONE', 'America/New_York')
+REMINDER_DEVICES = tuple(x.strip() for x in os.environ.get('JARVIS_REMINDER_DEVICES', 'echo-1,echo-3').split(',') if x.strip())
+
+# Temporary direct-announcement testing; false restores spoken consent.
+REMINDER_DIRECT = _env_bool('JARVIS_REMINDER_DIRECT', False)
