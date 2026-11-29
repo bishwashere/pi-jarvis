@@ -1,0 +1,7 @@
+{
+  "scope": "Personal reminder collection from Codex and Muse; both confirmed and unsure lists",
+  "topics": [
+    "credit card"
+  ],
+  "matching": "Topic-based, case-insensitive: credit-card balances, bills, payments, payoff plans, interest, and spending updates. Do not exclude unrelated financial topics merely because they mention money."
+}

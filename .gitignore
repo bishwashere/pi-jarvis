@@ -31,3 +31,15 @@ runtime/venv/
 echo_devices.json
 speaker_profiles.json
 :memory:.ses
+collection/runs/
+collection/current.json
+/runtime/venv
+
+# Local reminder installation, generated credentials, and personal evidence
+collection/installation.local.json
+collection/dedicated-chats.json
+collection/implementation-status.json
+collection/generated/
+collection/pending-*.json
+collection/pending-*.txt
+backups/

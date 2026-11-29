@@ -1,0 +1,3 @@
+This is the Daily Reminders and Schedules collection. Use this dedicated side chat and whatever shared memory and historical chat search you actually have. Explicitly state whether main-chat history was accessible. Do not request or assume access to Codex history.
+
+{{COLLECTION_QUESTION}}

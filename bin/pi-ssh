@@ -10,11 +10,6 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-if [[ ! -x "$ASKPASS_FILE" ]]; then
-  echo "Pi SSH askpass helper is not executable: $ASKPASS_FILE" >&2
-  exit 1
-fi
-
 set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
@@ -22,6 +17,14 @@ set +a
 
 if [[ -z "${RASPBERRY_PI_SSH:-}" ]]; then
   echo "RASPBERRY_PI_SSH is not set in $ENV_FILE" >&2
+  exit 1
+fi
+
+if [[ "${JARVIS_PI_SSH_AUTH:-password}" == "key" ]]; then
+  exec ssh -o BatchMode=yes "$RASPBERRY_PI_SSH" "$@"
+fi
+if [[ ! -x "$ASKPASS_FILE" ]]; then
+  echo "Pi SSH askpass helper is not executable: $ASKPASS_FILE" >&2
   exit 1
 fi
 

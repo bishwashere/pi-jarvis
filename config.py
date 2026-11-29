@@ -306,6 +306,10 @@ if not 1 <= COMMAND_SERVER_MAX_CONNECTIONS <= 128:
 
 # ---------- Voice / TTS ----------
 
+ANNOUNCEMENT_CHIME_GAP_SECONDS = float(os.environ.get("JARVIS_ANNOUNCEMENT_CHIME_GAP_SECONDS", "2"))
+if not 0 <= ANNOUNCEMENT_CHIME_GAP_SECONDS <= 10:
+    raise ValueError("JARVIS_ANNOUNCEMENT_CHIME_GAP_SECONDS must be between 0 and 10")
+
 # Piper American female voice.
 # None preserves the voice model's own timing default.
 _piper_length_scale = os.environ.get("JARVIS_PIPER_LENGTH_SCALE", "").strip()
@@ -412,3 +416,25 @@ VOICE_PROFILE_DIR = _env_path("JARVIS_VOICE_PROFILE_DIR", Path(LOG_DIR) / "voice
 HASSMIC_PORT = int(os.environ.get("JARVIS_HASSMIC_PORT", "16700"))
 if not 1 <= HASSMIC_PORT <= 65535:
     raise ValueError("JARVIS_HASSMIC_PORT must be between 1 and 65535")
+
+# Local rotating replies and arrival-prepared news/weather. No periodic API calls.
+QUICK_REPLIES_ENABLED = _env_bool('JARVIS_QUICK_REPLIES_ENABLED', False)
+QUICK_REPLIES_PATH = _env_path('JARVIS_QUICK_REPLIES_PATH', PROJECT_DIR / 'quick_replies.json')
+RESPONSE_CACHE_DIR = _env_path('JARVIS_RESPONSE_CACHE_DIR', RUNTIME_DIR / 'cache' / 'responses')
+BRIEFING_NEWS_TTL = int(os.environ.get('JARVIS_BRIEFING_NEWS_TTL', '10800'))
+BRIEFING_WEATHER_TTL = int(os.environ.get('JARVIS_BRIEFING_WEATHER_TTL', '3600'))
+if BRIEFING_NEWS_TTL <= 0 or BRIEFING_WEATHER_TTL <= 0:
+    raise ValueError('Briefing cache lifetimes must be positive')
+
+BRIEFING_PREPARE_COOLDOWN = int(os.environ.get('JARVIS_BRIEFING_PREPARE_COOLDOWN', '10800'))
+if BRIEFING_PREPARE_COOLDOWN <= 0:
+    raise ValueError('Briefing preparation cooldown must be positive')
+
+# Personal reminder inbox; owner presence must be refreshed by Home Assistant.
+REMINDERS_ENABLED = _env_bool('JARVIS_REMINDERS_ENABLED', False)
+REMINDER_DIR = _env_path('JARVIS_REMINDER_DIR', RUNTIME_DIR / 'cache' / 'reminders')
+REMINDER_TIMEZONE = os.environ.get('JARVIS_REMINDER_TIMEZONE', 'America/New_York')
+REMINDER_DEVICES = tuple(x.strip() for x in os.environ.get('JARVIS_REMINDER_DEVICES', 'echo-1,echo-3').split(',') if x.strip())
+
+# Temporary direct-announcement testing; false restores spoken consent.
+REMINDER_DIRECT = _env_bool('JARVIS_REMINDER_DIRECT', False)

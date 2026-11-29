@@ -1,0 +1,3 @@
+Run a Codex-only source review for this collection request. Use list_threads/read_thread to inspect actual messages and revisit sources for existing open Codex items. Cite chat IDs, message IDs and dates, and disclose pagination/truncation limits. You may read {{COLLECTOR_REPO}}/collection/current.json for deduplication/context, never as fresh evidence. Do not operate Muse or modify files. Return the result in this dedicated chat.
+
+{{COLLECTION_QUESTION}}

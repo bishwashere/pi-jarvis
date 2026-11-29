@@ -708,10 +708,13 @@ and **end the conversation** end the current conversation without an agent
 reply or another follow-up recording. Wake listening remains available for a
 new request. You can include a wake name or “please,” such as “Computer, stop
 listening” or “Please be quiet, Jarvis.” Matching requires a complete control
-phrase; requests such as “stop the music” still go to the agent.
+phrase or a sequence of complete controls, such as “cancel, stop”; requests such
+as “stop the music” or “cancel the timer” still go to the agent. These controls
+return locally without a backend session-reset call or spoken acknowledgement.
+Recognized control-only incremental transcripts are not uploaded to Pasture.
 
 **Stand down** also pauses on-Echo wake handling for one hour by default
-(`JARVIS_STAND_DOWN_SECONDS`, in seconds). It acknowledges once without opening
+(`JARVIS_STAND_DOWN_SECONDS`, in seconds). It silently ends capture without opening
 a follow-up window, sends `pause-satellite`, and queues announcements until
 the pause ends. The pause survives Echo reconnections within the running Pi
 process. At expiry, wake handling resumes automatically; `jarvis restart`
@@ -996,6 +999,14 @@ Echo. Existing Home Assistant alerts continue to use Echo 1 by default. Pasture
 receives the separate conversation IDs; automatic per-device reminder routing in
 Pasture requires it to supply the desired device selector to this command endpoint.
 
+Announcements open a follow-up listening window by default. Set `"followup": false`
+alongside the text and device selector for a one-way announcement that returns
+straight to wake standby. Set `"one_reply": true` to listen for one user response,
+answer it briefly without another question, and return to standby. Set
+`"chime": true` to prepend a short chime and a two-second quiet gap before the
+announcement. These fields must be JSON booleans. The gap is configurable with
+`JARVIS_ANNOUNCEMENT_CHIME_GAP_SECONDS` (0–10 seconds).
+
 The deployed setup has two registered Echos. Tests exercise concurrent sessions
 with virtual Wyoming peers; capacity beyond the two-device deployment has not
 been established. The current seven-second
@@ -1003,10 +1014,18 @@ no-speech waits, 1.5-second end-of-speech pause and streaming paths are preserve
 
 #### Home Assistant arrival weather notes
 
-The deployed Home Assistant household welcome waits ten seconds after entry and
-targets Echo 1. Its weather-pattern logic runs in Home Assistant, separately from
-the Pi runtime. Guest welcomes retain their greeting-only behavior and ten-second
-delay.
+The deployed Home Assistant household arrival flow gives a short welcome on
+Echo 2 (currently the office speaker): queue a chime at entry, pause two seconds
+after the chime, then speak the welcome. Around ten seconds after entry it has
+a 50% chance to ask a conversational question on Echo 1 (kitchen); otherwise that
+stage stays silent without opening a listening window. The existing
+arrival check still applies to front-door and garage-entry events; a delayed
+phone-presence update can delay both stages. The office welcome never asks a
+question and uses `followup: false`. The kitchen question opens the normal
+listening window for one user answer, then gives one brief reply and returns to
+standby. Guest welcomes use the same office chime/pause sequence without questions
+or follow-up listening. Weather-pattern logic runs in Home Assistant, separately
+from the Pi runtime.
 
 `sensor.jarvis_welcome_weather_pattern` records Met.no's daily forecast condition
 and high temperature every thirty minutes. It compares today with the previous
@@ -1021,8 +1040,108 @@ members. It advances only when the Pi accepts the welcome into its queue. Daily
 history and the cooldown persist across Home Assistant restarts. Missing or stale
 weather data produces no ordinary weather note, and a new installation needs two
 previous days of history. Existing severe-weather alerts retain priority. With
-no relevant events, the welcome is just the greeting, without an all-clear report.
+no relevant events, the office welcome omits an all-clear report and keeps the
+existing randomized greeting/house-check selection. The later kitchen stage
+randomly selects from twelve questions about the person's day, feelings,
+highlights, relaxing, help, weather, or news; severe weather
+suppresses this casual question. The kitchen Echo's follow-up listening window
+accepts a spoken answer without another wake word; silence returns it to standby.
+The one-reply request includes the spoken question, so answers such as "yes"
+to a weather or news offer have context. Speculative partial requests are disabled
+for this turn so the question and final answer reach Pasture together.
 
 The Home Assistant configuration uses `jarvis_weather_pattern.yaml`, included
 under `template:`, plus the helper above and `script.jarvis_welcome_home`. These
 are Home Assistant configuration files, not settings in the Pi's `config.py`.
+
+`script.jarvis_kitchen_arrival_conversation` supplies the kitchen prompt. After
+the severe-weather check, a `{{ [true, false] | random }}` template condition
+independently skips half of calls on average, including manual test calls.
+The twelve question texts are saved in `home_assistant/kitchen_questions.json`.
+This is a reference list; changes must also be applied to the kitchen script in
+Home Assistant.
+`script.jarvis_arrival_walkthrough_test` is a manually armed single-run test:
+a closed-to-open main-door transition triggers the office chime, two-second gap,
+welcome, and later kitchen question. Both household phones must already have been
+home for sixty seconds, with no pending arrival. Real arrivals remain handled by
+the normal automation and do not consume the test. The manual test does not alter
+arrival records or advance the welcome-weather cooldown. The test stops after
+one delivery or a twenty-minute wait timeout; turn off the script to cancel early.
+
+#### Local quick replies and arrival-prepared briefings
+
+Set `JARVIS_QUICK_REPLIES_ENABLED=true` to enable text-only quick replies and
+prepared briefings. `quick_replies.json` contains short rotating greetings,
+check-ins, thanks, and 50 jokes. Matches use whole normalized phrases; combined
+requests still go to Pasture. Replies avoid an immediate repeat. Library edits
+are loaded on the next request without restarting; invalid edits retain the last
+valid library. `JARVIS_QUICK_REPLIES_PATH` can select another library.
+
+Home Assistant can POST `{"command":"prepare_briefings"}` to the existing
+`/command` endpoint with the same authentication as announcements. This returns
+immediately and asks Pasture for news and weather in the background through the
+existing API, using separate preparation conversation IDs. Concurrent preparation
+requests are coalesced. Nothing is spoken by preparation, and there is no timer
+or periodic refresh. Connect this command only to confirmed household arrivals,
+not guest welcomes or the manual arrival walkthrough.
+
+Prepared **text only** is saved in `runtime/cache/responses` (override with
+`JARVIS_RESPONSE_CACHE_DIR`). Common news/weather requests reuse it for three
+hours/one hour respectively, configured by `JARVIS_BRIEFING_NEWS_TTL` and
+`JARVIS_BRIEFING_WEATHER_TTL` in seconds. Missing, invalid, or expired entries use
+the normal backend path. Preparation failures retain older entries without
+extending their expiry. Every spoken answer uses the currently configured Piper
+voice; no reusable audio is stored by this feature. Follow-up requests include
+the preceding local answer for backend context.
+
+Streaming input withholds partial transcripts that match or are prefixes of
+these common requests. A misrecognized partial that already started an upstream
+request can still consume provisional backend work; the final local response
+never commits that request. Existing stop/stand-down controls retain priority.
+An authenticated `{"command":"reload_quick_replies"}` request explicitly reloads
+the library without fetching news/weather. Disable the feature with
+`JARVIS_QUICK_REPLIES_ENABLED=false` and restart Jarvis.
+
+The deployed **Jarvis - Prepare News and Weather on Household Arrival** automation
+is separate from the existing welcome flow. It watches the two existing
+`input_datetime.jarvis_last_arrival_*` helpers for a newly recorded arrival within
+two minutes. Resets to 1970, unchanged timestamps, and recovery from unavailable
+states do not trigger preparation. The reference is
+`home_assistant/prepare_briefings.yaml`. Its dedicated
+`rest_command.jarvis_prepare_briefings` uses the existing Pi command URL and
+`jarvis_command_server_token` secret with the JSON body above. No existing welcome
+automation or script needs modification. Reload RESTful Command after adding the
+new REST command, then save/enable the separate automation.
+
+Arrival preparation has a shared **three-hour cooldown** for both topics, including
+across Jarvis restarts. Repeated arrivals return `reason: cooldown` without a
+backend call. `JARVIS_BRIEFING_PREPARE_COOLDOWN` overrides its 10800-second duration.
+The cooldown starts when preparation is accepted, even if a backend request fails,
+to avoid repeated calls; it does not affect normal on-demand requests. Weather
+still expires after one hour, so a weather question after that uses the backend
+normally even during the arrival-preparation cooldown. Library reload bypasses
+this cooldown and does not reset it.
+
+Say **“update weather”** or **“update news”** (also “refresh weather/news”) to
+explicitly request a fresh Pasture briefing. These commands bypass saved answers
+and the arrival-preparation cooldown, speak the fresh text with the current voice,
+and replace that topic's cached text. They do not reset the arrival cooldown or
+refresh the other topic. A failed refresh reports that it could not update;
+it never presents an old cached answer as a fresh update. An older in-flight
+preparation cannot overwrite a newer explicit refresh.
+
+### Personal Reminder System (Codex + Muse)
+
+The reproducible feature package is documented in
+[Personal reminders](docs/personal-reminders/README.md). Start with
+[SETUP.md](docs/personal-reminders/SETUP.md) for a new machine: it includes exact
+prompt templates, schedules, app setup, Home Assistant configuration, Pi commands,
+and verification. [OPERATIONS.md](docs/personal-reminders/OPERATIONS.md) covers
+collection, testing, failure handling and migration without resetting delivery history.
+
+The default profile collects at 08:00 and 18:00 Eastern, checks reminders at 08:00,
+half-hourly from 10:00 through 14:00, then 16:00, 18:00 and 20:00, and targets Office
+every day. It uses on-demand Home Assistant presence and direct announcements with
+a chime, introduction, pause and reply window. Credit card topics are excluded.
+See [defaults.json](collection/defaults.json) and
+[excluded-topics.json](collection/excluded-topics.json) for the versioned profile.
