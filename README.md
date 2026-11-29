@@ -1,17 +1,79 @@
-# Jarvis: a voice assistant that lives in my house
+# Jarvis: conversations, reminders, and home automation
 
-Jarvis is a small voice assistant that runs on a Raspberry Pi at home. You say its name, ask a question or give a command out loud, and it answers in a natural voice. Speech is handled on the device itself as much as possible, and the request is then passed to an AI agent for the actual thinking.
+```text
+                         ┌────────────────┐   ┌────────────────┐
+                         │     CODEX      │   │      MUSE      │
+                         │ Everyday work  │   │ Everyday chats │
+                         │ Coding, asking,│   │ Exploring,     │
+                         │ exploring…     │   │ asking, working…│
+                         └───────┬────────┘   └───────┬────────┘
+                                 ▼                    ▼
+                         ┌──────────────────────────────┐
+                         │       CODEX COLLECTOR        │
+                         │ Finds plans, commitments,    │
+                         │ deadlines and tentative ideas│
+                         │ Verifies and publishes lists │
+                         └──────────────┬───────────────┘
+                                        │
+                  ______________________│______________________
+                 /                      ▼                      \
+                /                   YOUR HOME                   \
+               /_________________________________________________\
+               │                                                 │
+               │  ┌────────────────┐   ┌──────────────────────┐  │
+               │  │ SMART DEVICES  │   │    HOME ASSISTANT    │  │
+               │  │ Phones, lights,│ ⇄ │ Presence, indoor &   │◄─┼── OUTSIDE
+               │  │ thermostats,   │   │ outdoor conditions,  │  │   Weather,
+               │  │ sensors…       │   │ sensors, home events │  │   forecasts,
+               │  └────────────────┘   └──────────┬───────────┘  │   services…
+               │                                  ↕              │
+               │                         ╭────────────────╮      │
+               │      O    ⇄ Office Echo ⇄                │      │
+               │     /|\   ⇄ Kitchen Echo⇄     JARVIS     │      │
+               │     / \   ⇄ Doorway Echo⇄  Raspberry Pi  │      │
+               │           ⇄ Other Echos⇄                │      │
+               │     YOU                 │ Checks timing, │      │
+               │                         │ presence and   │⇄ AI AGENT
+               │                         │ delivery state │      │
+               │                         ╰────────┬───────╯      │
+               │                                  ↕              │
+               │                 ┌─────────────────────────┐     │
+               │                 │     REMINDER STORE      │     │
+               │                 │ Confirmed • tentative   │     │
+               │                 │ Delivered • acknowledged │     │
+               │                 └─────────────────────────┘     │
+               │                                                 │
+               │  JARVIS → Gentle chime, your name, a pause       │
+               │         → A relevant reminder or spoken update  │
+               │     YOU → “Got it.” / “Give me five more.”        │
+               │                                                 │
+               └─────────────────────────────────────────────────┘
+```
 
-The front end is the Pi with its microphone and speaker: it listens for the wake word and transcribes speech locally. The back end is a small Python service that forwards commands to the agent and speaks the replies. The technical documentation follows below.
+Jarvis connects everyday conversations and work with spoken updates that reach
+you when they matter. You use Codex and Muse for coding, questions, exploration,
+and whatever else you are working through. A scheduled Codex collector reviews
+accessible context from both, identifies confirmed appointments and deadlines
+alongside tentative ideas, verifies the sources, and publishes two reminder lists
+to Jarvis on the Raspberry Pi.
+
+Jarvis drives the notification. It checks the reminder's timing, whether its owner
+is home, and what has already been delivered before speaking through an Echo.
+A gentle chime, your name, and a pause give you time to listen; afterward, you can
+say “Got it” or ask for five more in the reply window. The Pi coordinates the
+conversation, local speech processing and playback, and requests to the AI agent.
+The diagram shows the broader multi-room voice system; scheduled reminders
+currently target the Office Echo every day.
+
+Home Assistant connects Jarvis with home context: presence, indoor and outdoor
+temperatures, smart devices, sensors, and events, plus information from configured
+outside services. The reminder flow currently uses phone presence and timing to
+decide when to speak; other home context supports the wider system. This repository
+contains the runtime, integration templates, exact collection prompts, schedules,
+and setup instructions. Start with the [Personal Reminder System](docs/personal-reminders/README.md)
+or [Echo Setup](Echo%20Setup/README.md), then use the technical documentation below.
 
 ---
-
-# Pi Jarvis
-
-Voice assistant runtime for Raspberry Pi, Linux, and 64-bit Windows. It listens
-for a wake word, records a spoken command, sends the command to the configured
-Jarvis agent API, converts the reply to speech with Piper, and plays it through
-the platform's configured audio output.
 
 ## Hardware configurations and component responsibilities
 
