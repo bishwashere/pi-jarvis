@@ -79,3 +79,17 @@ def test_local_artifacts_excluded(name):
     'collection/installation.example.json','docs/personal-reminders/prompts/codex-scheduler.txt'])
 def test_reconstruction_inputs_included(name):
     assert not blocked_path(name)
+
+
+def test_timing_only_bundle_needs_no_home_assistant(tmp_path):
+    config = settings()
+    out = render_setup(config, tmp_path/'bundle', 'test-token-'*4)
+    assert (out/'ha-automation.yaml').exists()
+    del config['ha_url']
+    del config['phone_entities']
+    render_setup(config, out, 'test-token-'*4)
+    assert not list(out.glob('ha-*.yaml'))
+    env = (out/'pi-reminders.env').read_text()
+    assert 'JARVIS_REMINDER_REQUIRE_PRESENCE=false' in env
+    assert "JARVIS_REMINDER_HA_URL=''" in env
+    assert (out/'pi-crontab.txt').read_text()

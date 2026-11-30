@@ -1,3 +1,5 @@
+# Optional Home Assistant example; not loaded by the Pi runtime.
+# Timed announcements and on-demand briefings do not require this automation.
 # Reference for the separate deployed automation; do not replace the welcome flow.
 alias: Jarvis - Prepare News and Weather on Household Arrival
 description: >-

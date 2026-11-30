@@ -1,3 +1,9 @@
+"""Integration-neutral command delivery for schedulers and trusted clients.
+
+Home Assistant is an optional caller. Ordinary announcements do not require
+smart-home state. The optional Personal Reminder System owns reminder persistence
+and eligibility, including presence checks only when configured.
+"""
 import hmac
 import json
 import threading

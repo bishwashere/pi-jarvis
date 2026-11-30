@@ -20,13 +20,14 @@ def stamp(value):
 
 
 class Reminders:
-    def __init__(self, root, now=None, zone='America/New_York', allowed=('echo-1', 'echo-3'), refresh_presence=None):
+    def __init__(self, root, now=None, zone='America/New_York', allowed=('echo-1', 'echo-3'), refresh_presence=None, require_presence=True):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.now = now or (lambda: datetime.now(UTC))
         self.zone = ZoneInfo(zone)
         self.allowed = allowed
         self.refresh_presence = refresh_presence
+        self.require_presence = require_presence
         with self.db() as db:
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, body TEXT NOT NULL,
@@ -153,9 +154,10 @@ class Reminders:
             return False
         if stamp(item['expires_at']) <= now or now - stamp(item['verified_at']) > timedelta(hours=36):
             return False
-        presence = db.execute('SELECT * FROM presence WHERE owner=?', (item['owner'],)).fetchone()
-        if not presence or not presence['home'] or not 0 <= (now - stamp(presence['received'])).total_seconds() <= 180:
-            return False
+        if self.require_presence:
+            presence = db.execute('SELECT * FROM presence WHERE owner=?', (item['owner'],)).fetchone()
+            if not presence or not presence['home'] or not 0 <= (now - stamp(presence['received'])).total_seconds() <= 180:
+                return False
         if not consent and row['attempted'] and stamp(row['attempted']).astimezone(self.zone).date() == local.date():
             return False
         if item['category'] == 'unsure':
@@ -171,7 +173,7 @@ class Reminders:
     def tick(self, dispatch, device=None):
         if device is not None and device not in self.allowed:
             return {'ok': False, 'error': 'speaker not allowed'}
-        if self.refresh_presence and not self.refresh_presence(self):
+        if self.require_presence and self.refresh_presence and not self.refresh_presence(self):
             return {'ok': True, 'offered': False, 'reason': 'presence_refresh_failed'}
         status = dispatch({'command': 'status'})
         devices = status.get('devices', {})
@@ -284,7 +286,7 @@ class Reminders:
 
     def next_requested(self, previous_token, device):
         """Select another unread item for the owner of this local conversation."""
-        if self.refresh_presence and not self.refresh_presence(self):
+        if self.require_presence and self.refresh_presence and not self.refresh_presence(self):
             return None
         with self.db() as db:
             previous = db.execute("SELECT items.body FROM offers JOIN items ON items.id=offers.item_id WHERE token=? AND device=? AND offers.state='delivered'",
@@ -315,9 +317,10 @@ class Reminders:
 
 
 def service():
-    from config import REMINDER_DIR, REMINDER_TIMEZONE, REMINDER_DEVICES
+    from config import REMINDER_DIR, REMINDER_TIMEZONE, REMINDER_DEVICES, REMINDER_REQUIRE_PRESENCE
     from reminder_presence import refresh
-    return Reminders(REMINDER_DIR, zone=REMINDER_TIMEZONE, allowed=REMINDER_DEVICES, refresh_presence=refresh)
+    return Reminders(REMINDER_DIR, zone=REMINDER_TIMEZONE, allowed=REMINDER_DEVICES, refresh_presence=refresh,
+                     require_presence=REMINDER_REQUIRE_PRESENCE)
 
 
 def handle_command(payload, dispatch):

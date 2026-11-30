@@ -50,6 +50,9 @@
                └─────────────────────────────────────────────────┘
 ```
 
+The smart-device, Home Assistant, and outside-data branch is optional; timed
+reminders can run without it. Presence checks apply only when configured.
+
 Jarvis connects everyday conversations and work with spoken updates that reach
 you when they matter. You use Codex and Muse for coding, questions, exploration,
 and whatever else you are working through. A scheduled Codex collector reviews
@@ -58,14 +61,14 @@ alongside tentative ideas, verifies the sources, and publishes two reminder list
 to Jarvis on the Raspberry Pi.
 
 Jarvis drives the notification. It checks the reminder's timing, whether its owner
-is home, and what has already been delivered before speaking through an Echo.
+is home (when optional presence checks are enabled), and what has already been delivered before speaking through an Echo.
 A gentle chime, your name, and a pause give you time to listen; afterward, you can
 say “Got it” or ask for five more in the reply window. The Pi coordinates the
 conversation, local speech processing and playback, and requests to the AI agent.
 The diagram shows the broader multi-room voice system; scheduled reminders
 currently target the Office Echo every day.
 
-Home Assistant connects Jarvis with home context: presence, indoor and outdoor
+Optionally, Home Assistant connects Jarvis with home context: presence, indoor and outdoor
 temperatures, smart devices, sensors, and events, plus information from configured
 outside services. The reminder flow currently uses phone presence and timing to
 decide when to speak; other home context supports the wider system. This repository
@@ -106,6 +109,40 @@ maintenance machine, outside the normal voice path.
 
 For the Echo-specific firmware, rooting, satellite patches, wake-model deployment,
 and boot setup, see **[Echo Setup](Echo%20Setup/README.md)**.
+
+## Core setup and optional integrations
+
+Home Assistant, smart-home devices, presence sensors, and outdoor-weather
+integrations are **optional**. The voice runtime and announcement delivery do
+not require them. Normal agent requests still require a reachable Jarvis/Pasture
+backend; making Home Assistant optional does not make that backend optional.
+
+| Capability | What it needs |
+| --- | --- |
+| Voice questions and replies | Pi audio or an Echo satellite, speech models, and the configured agent backend |
+| A reminder delivered at a chosen time | A scheduler that sends text to the Pi's command endpoint when due; no Home Assistant or sensors |
+| Weather answers on request | A weather-capable backend/provider; no Home Assistant weather entity required |
+| Arrival greetings, smart-device events, weather-triggered announcements | Optional Home Assistant automations or another event source |
+| Announcements in the room a person occupies | Optional room-presence hardware/integration and rules mapping its results to a speaker |
+
+**Scheduling boundary:** the optional [Personal Reminder System](docs/personal-reminders/README.md)
+stores sourced items and checks their eligibility on a cron schedule. Without Home
+Assistant configured, checks use timing and the configured speaker rather than presence.
+This is distinct from exact-time alarms: confirmed items may be announced today
+or tomorrow according to the reminder policy. Another scheduler can also call
+`/command` at a chosen time. Spoken reminder creation depends on the backend. See
+[timed reminders without Home Assistant](#timed-reminders-without-home-assistant).
+
+Home Assistant can supply presence information through compatible integrations,
+including [MQTT room presence](https://www.home-assistant.io/integrations/mqtt_room/).
+Whole-home phone presence does not establish which room someone occupies. Room
+occupancy also does not necessarily identify a person. This project has not
+implemented automatic person-to-room routing or conversation handoff: the
+`room` inventory field is a label, not a sensor reading. An optional automation
+would need to choose a `device_id` using suitable presence evidence. When that
+evidence is unavailable, it should use a configured default speaker so an ordinary
+timed reminder does not wait for a sensor. Explicitly presence-triggered reminders
+are a separate opt-in behavior.
 
 ## 1. Install
 
@@ -579,7 +616,8 @@ The Bluetooth Echo profile requires restoring the Echo's stock software.
 
 ## 7. Local Command Endpoint
 
-Jarvis can accept local commands from Home Assistant or another trusted client.
+Jarvis can accept local commands from a scheduler, Home Assistant, or another
+trusted client. This endpoint has no Home Assistant dependency.
 By default it listens on `127.0.0.1:8765` only:
 
 ```bash
@@ -613,6 +651,31 @@ When a token is configured and `JARVIS_COMMAND_SERVER_HOST` is not set, Jarvis
 listens on `0.0.0.0:8765`. Without a token, it stays on localhost. You can set
 `JARVIS_COMMAND_SERVER_HOST` explicitly to override either default. Send the
 token as either `Authorization: Bearer <token>` or `X-Jarvis-Token: <token>`.
+
+### Timed reminders without Home Assistant
+
+At the due time, a scheduler can submit an ordinary announcement:
+
+```bash
+curl --fail-with-body -X POST http://127.0.0.1:8765/command \
+  -H 'Content-Type: application/json' \
+  -d '{"command":"speak","text":"Your reminder is due."}'
+```
+
+This localhost example assumes no command-server token is configured. With a
+token, include the authorization header described above; a remote scheduler uses
+the Pi's reachable address. The command server must be enabled and Jarvis running.
+The example sends immediately; run it from your scheduler at the desired time.
+No weather, presence, room, or Home Assistant state is needed.
+
+In multi-Echo mode, omitting selectors uses `default_device_id`; include a
+configured `device_id` to choose a fixed speaker, or `broadcast: true` to announce
+to all registered devices. Use `followup: false` for a one-way Echo announcement.
+Successful submission means queued, not heard: playback waits for the device to
+be available/idle, queues are in memory, and a restart loses pending items. The
+caller owns scheduling and delivery tracking for these raw announcements. The
+Personal Reminder System separately persists its inbox and delivery state; neither
+path guarantees an exact-time audible alarm.
 
 ## 8. Scripted Conversation Simulation
 
@@ -691,7 +754,7 @@ Command: what is the weather today
 - `jarvis_voice.py` - main entry point.
 - `config.py` - audio devices, wake words, API URL, command center settings, model paths, timing, and spoken phrases.
 - `conversation_loop.py` - wake/listen/ask/speak loop.
-- `jarvis_command_server.py` - local HTTP command endpoint for Home Assistant.
+- `jarvis_command_server.py` - local HTTP command endpoint for schedulers and optional integrations.
 - `listen_to_mic.py` - microphone stream using `sounddevice`.
 - `speech_to_text.py` and `detect_wake_word.py` - Vosk speech recognition and wake-word detection.
 - `call_agent_api.py` - HTTP calls to the Jarvis/Passer agent API.
@@ -1074,7 +1137,12 @@ with virtual Wyoming peers; capacity beyond the two-device deployment has not
 been established. The current seven-second
 no-speech waits, 1.5-second end-of-speech pause and streaming paths are preserved.
 
-#### Home Assistant arrival weather notes
+#### Optional Home Assistant arrival weather notes
+
+This section describes a household-specific optional integration. Skip it if
+you do not use Home Assistant, arrival sensors, or weather automations. Files in
+`home_assistant/` are reference configuration; the Pi runtime does not load them.
+These automations do not gate ordinary timed announcements.
 
 The deployed Home Assistant household arrival flow gives a short welcome on
 Echo 2 (currently the office speaker): queue a chime at entry, pause two seconds
@@ -1139,12 +1207,14 @@ requests still go to Pasture. Replies avoid an immediate repeat. Library edits
 are loaded on the next request without restarting; invalid edits retain the last
 valid library. `JARVIS_QUICK_REPLIES_PATH` can select another library.
 
-Home Assistant can POST `{"command":"prepare_briefings"}` to the existing
+Any authorized client can POST `{"command":"prepare_briefings"}` to the existing
 `/command` endpoint with the same authentication as announcements. This returns
 immediately and asks Pasture for news and weather in the background through the
 existing API, using separate preparation conversation IDs. Concurrent preparation
 requests are coalesced. Nothing is spoken by preparation, and there is no timer
-or periodic refresh. Connect this command only to confirmed household arrivals,
+or periodic refresh. Home Assistant is an optional caller: quick replies and
+on-demand weather/news do not depend on arrival detection. In the household
+arrival example below, connect preparation only to confirmed household arrivals,
 not guest welcomes or the manual arrival walkthrough.
 
 Prepared **text only** is saved in `runtime/cache/responses` (override with
@@ -1197,13 +1267,14 @@ preparation cannot overwrite a newer explicit refresh.
 The reproducible feature package is documented in
 [Personal reminders](docs/personal-reminders/README.md). Start with
 [SETUP.md](docs/personal-reminders/SETUP.md) for a new machine: it includes exact
-prompt templates, schedules, app setup, Home Assistant configuration, Pi commands,
+prompt templates, schedules, app setup, optional Home Assistant configuration, Pi commands,
 and verification. [OPERATIONS.md](docs/personal-reminders/OPERATIONS.md) covers
 collection, testing, failure handling and migration without resetting delivery history.
 
 The default profile collects at 08:00 and 18:00 Eastern, checks reminders at 08:00,
 half-hourly from 10:00 through 14:00, then 16:00, 18:00 and 20:00, and targets Office
-every day. It uses on-demand Home Assistant presence and direct announcements with
+every day. The household deployment opts into on-demand Home Assistant presence;
+setups without it use timing-only eligibility. Direct announcements use
 a chime, introduction, pause and reply window. Credit card topics are excluded.
 See [defaults.json](collection/defaults.json) and
 [excluded-topics.json](collection/excluded-topics.json) for the versioned profile.

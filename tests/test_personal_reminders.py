@@ -281,3 +281,43 @@ def test_presence_refresh_replaces_cached_home_before_selection(fixture):
     store.refresh_presence=refresh
     assert not store.tick(dispatch)['offered']
     with store.db() as db:assert db.execute('SELECT request_id FROM presence_refresh').fetchone()[0]=='request-1'
+
+@pytest.mark.parametrize('presence_state', ['missing', 'away', 'stale'])
+def test_timing_only_reminders_do_not_require_presence(fixture, presence_state):
+    store, now, item, calls, dispatch = fixture
+    store.require_presence = False
+    def unexpected_refresh(_):
+        pytest.fail('Timing-only reminders must not contact Home Assistant')
+    store.refresh_presence = unexpected_refresh
+    if presence_state == 'missing':
+        with store.db() as db:
+            db.execute('DELETE FROM presence')
+    elif presence_state == 'away':
+        store.presence({'owners': {}, 'observed_at': now[0].isoformat()})
+    else:
+        now[0] += timedelta(minutes=4)
+    token, device = offered(fixture)
+    assert store.offer(token, device, answer='yes') == item['text']
+    store.delivered(token)
+    assert not store.tick(dispatch)['offered']
+
+
+def test_timing_only_still_respects_quiet_hours(fixture):
+    store, now, item, calls, dispatch = fixture
+    store.require_presence = False
+    now[0] = now[0].replace(hour=3)
+    assert not store.tick(dispatch)['offered']
+    assert not calls
+
+
+@pytest.mark.parametrize('ha,override,expected', [('', None, False), ('http://ha.test', None, True),
+    ('http://ha.test', 'false', False), ('', 'true', True)])
+def test_presence_configuration_in_fresh_process(tmp_path, ha, override, expected):
+    import os, subprocess, sys
+    env = dict(os.environ, JARVIS_REMINDER_HA_URL=ha, JARVIS_REMINDER_DIR=str(tmp_path))
+    env.pop('JARVIS_REMINDER_REQUIRE_PRESENCE', None)
+    if override is not None:
+        env['JARVIS_REMINDER_REQUIRE_PRESENCE'] = override
+    output = subprocess.check_output([sys.executable, '-c',
+        'from personal_reminders import service; print(service().require_presence)'], env=env, text=True)
+    assert output.strip() == str(expected)

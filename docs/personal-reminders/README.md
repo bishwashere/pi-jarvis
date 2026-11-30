@@ -15,13 +15,26 @@ flowchart LR
   C --> V[Validate and publish through SSH]
   V --> P[Pi lists and delivery database]
   T[Pi schedule] --> P
-  P --> H[Ask Home Assistant who is home]
+  P -. Optional .-> H[Ask Home Assistant who is home]
   H --> P
   P --> E[Office Echo: chime, name, pause, reminder]
   E --> R[Local reply handling and delivery records]
 ```
 
-## Versioned profile
+## Optional presence
+
+Home Assistant, weather integrations, and smart-home sensors are not prerequisites.
+With `JARVIS_REMINDER_HA_URL` unset/empty, reminders use timing, source freshness,
+quiet hours, delivery history, and configured speaker availability without phone
+presence. Setting an HA URL preserves the household profile's presence requirement.
+`JARVIS_REMINDER_REQUIRE_PRESENCE=true` or `false` explicitly overrides that default.
+When presence is required, unavailable/stale/away observations still block delivery;
+there is no automatic fallback that silently bypasses this configured requirement.
+Room-level tracking and person-to-room routing are not implemented.
+
+The schedule checks eligible items; it is not an exact-time alarm scheduler.
+
+## Versioned household profile (with optional Home Assistant)
 
 - Collection: **08:00 and 18:00 America/New_York every day**.
 - Pi checks: **08:00; 10:00, 10:30, 11:00, 11:30, 12:00, 12:30, 13:00, 13:30,

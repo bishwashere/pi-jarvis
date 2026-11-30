@@ -84,7 +84,18 @@ test, render with `--date YYYY-MM-DD` using the current Eastern date, then send
 actual responses, source coverage, and omissions. A future run renders its own date;
 never reuse yesterday's rendered question as today's question.
 
-## 4. Install Home Assistant presence support
+## 4. Optional Home Assistant presence support
+
+For timing-only reminders, set `ha_url` to an empty string (or omit it) in your
+installation JSON and omit `phone_entities`. The renderer then generates
+`JARVIS_REMINDER_REQUIRE_PRESENCE=false`, no HA configuration, and the same cron
+schedule and speaker routing. Skip this section and the presence-only test in
+step 5. No weather entities or sensors are required.
+
+For the existing presence-aware household profile, keep `ha_url` and actual
+phone entity mappings. Generated settings explicitly require fresh presence;
+missing Home Assistant responses continue to suppress announcements.
+
 
 From generated files:
 
